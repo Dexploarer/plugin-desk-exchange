@@ -10,7 +10,6 @@ export const deskExchangePlugin: Plugin = {
     providers: [],
     evaluators: [],
     services: [],
-    clients: [],
 };
 
 export default deskExchangePlugin;

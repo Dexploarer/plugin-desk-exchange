@@ -5,7 +5,6 @@ import {
     type Memory,
     type State,
     type HandlerCallback,
-    composeContext,
     elizaLogger,
 } from "@elizaos/core";
 import { accountSummaryTemplate } from "../templates";
@@ -42,14 +41,17 @@ export const accountSummary: Action = {
         callback?: HandlerCallback
     ) => {
         // Initialize or update state
-        state = !state
-            ? await runtime.composeState(message)
-            : await runtime.updateRecentMessageState(state);
+        if (!state) {
+            state = await runtime.composeState(message);
+        } else {
+            state = await runtime.composeState(message);
+        }
 
-        const context = composeContext({
-            state,
-            template: accountSummaryTemplate,
-        });
+        // Process template with current state
+        const processedTemplate = accountSummaryTemplate.replace(
+            "{{recentMessages}}",
+            state.recentMessagesData || ""
+        );
 
         try {
             const endpoint = getEndpoint(runtime);
@@ -138,13 +140,13 @@ export const accountSummary: Action = {
     examples: [
         [
             {
-                user: "{{user1}}",
+                name: "{{user1}}",
                 content: {
                     text: "Check my account please",
                 },
             },
             {
-                user: "{{agent}}",
+                name: "{{agent}}",
                 content: {
                     text: "Here is the summary of your account",
                     action: "GET_PERP_ACCOUNT_SUMMARY",
@@ -153,13 +155,13 @@ export const accountSummary: Action = {
         ],
         [
             {
-                user: "{{user1}}",
+                name: "{{user1}}",
                 content: {
                     text: "How is my account doing?",
                 },
             },
             {
-                user: "{{agent}}",
+                name: "{{agent}}",
                 content: {
                     text: "Here is the summary of your account",
                     action: "GET_PERP_ACCOUNT_SUMMARY",
@@ -168,20 +170,20 @@ export const accountSummary: Action = {
         ],
         [
             {
-                user: "{{user1}}",
+                name: "{{user1}}",
                 content: {
                     text: "Account summary",
                 },
             },
             {
-                user: "{{agent}}",
+                name: "{{agent}}",
                 content: {
                     text: "Here is the summary of your account",
                     action: "GET_PERP_ACCOUNT_SUMMARY",
                 },
             },
         ],
-    ] as ActionExample[][],
+    ],
 };
 
 export default accountSummary;

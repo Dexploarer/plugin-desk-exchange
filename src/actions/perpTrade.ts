@@ -5,10 +5,8 @@ import {
     type Memory,
     type State,
     type HandlerCallback,
-    composeContext,
     elizaLogger,
-    generateObjectDeprecated,
-    ModelClass,
+    ModelType,
 } from "@elizaos/core";
 import {
     DeskExchangeError,
@@ -17,6 +15,8 @@ import {
 } from "../types";
 import { perpTradeTemplate } from "../templates";
 import { ethers } from "ethers";
+import { z } from "zod";
+import { zodToJsonSchema } from "zod-to-json-schema";
 import {
     generateNonce,
     generateJwt,
@@ -44,19 +44,32 @@ export const perpTrade: Action = {
         callback?: HandlerCallback
     ) => {
         // Initialize or update state
-        state = !state
-            ? await runtime.composeState(message)
-            : await runtime.updateRecentMessageState(state);
+        if (!state) {
+            state = await runtime.composeState(message);
+        } else {
+            state = await runtime.composeState(message);
+        }
 
-        const context = composeContext({
-            state,
-            template: perpTradeTemplate,
+        // Process template with current state
+        const processedTemplate = perpTradeTemplate.replace(
+            "{{recentMessages}}",
+            state.recentMessagesData || ""
+        );
+
+        const perpTradeSchema = z.object({
+            symbol: z.string(),
+            side: z.enum(["Long", "Short"]),
+            amount: z.string(),
+            price: z.string().optional(),
         });
 
-        const content = await generateObjectDeprecated({
-            runtime,
-            context,
-            modelClass: ModelClass.SMALL,
+        const jsonSchema = zodToJsonSchema(perpTradeSchema);
+        
+        const content = await runtime.useModel(ModelType.OBJECT_SMALL, {
+            runtime: runtime,
+            prompt: processedTemplate,
+            schema: jsonSchema,
+            output: 'object'
         });
 
         try {
@@ -153,20 +166,20 @@ export const perpTrade: Action = {
     examples: [
         [
             {
-                user: "{{user1}}",
+                name: "{{user1}}",
                 content: {
                     text: "Long 0.1 BTC at 20 USD",
                 },
             },
             {
-                user: "{{agent}}",
+                name: "{{agent}}",
                 content: {
                     text: "I'll place a buy order for 0.1 BTC at 20 USD.",
                     action: "PERP_TRADE",
                 },
             },
             {
-                user: "{{agent}}",
+                name: "{{agent}}",
                 content: {
                     text: "Successfully placed a limit order to buy 0.1 BTC at 20 USD",
                 },
@@ -174,26 +187,26 @@ export const perpTrade: Action = {
         ],
         [
             {
-                user: "{{user1}}",
+                name: "{{user1}}",
                 content: {
                     text: "Short 2 BTC at 21 USD",
                 },
             },
             {
-                user: "{{agent}}",
+                name: "{{agent}}",
                 content: {
                     text: "I'll place a sell order for 2 BTC at 21 USD.",
                     action: "PERP_TRADE",
                 },
             },
             {
-                user: "{{agent}}",
+                name: "{{agent}}",
                 content: {
                     text: "Successfully placed a limit order to sell 2 BTC at 21 USD",
                 },
             },
         ],
-    ] as ActionExample[][],
+    ],
 };
 
 export default perpTrade;

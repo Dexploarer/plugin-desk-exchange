@@ -6,7 +6,6 @@ import {
     type State,
     type HandlerCallback,
     elizaLogger,
-    composeContext,
 } from "@elizaos/core";
 import {
     generateJwt,
@@ -37,13 +36,16 @@ export const cancelOrders: Action = {
         callback?: HandlerCallback
     ) => {
         // Initialize or update state
-        state = !state
-            ? await runtime.composeState(message)
-            : await runtime.updateRecentMessageState(state);
-        const context = composeContext({
-            state,
-            template: cancelOrderTemplate,
-        });
+        if (!state) {
+            state = await runtime.composeState(message);
+        } else {
+            state = await runtime.composeState(message);
+        }
+        // Process template with current state
+        const processedTemplate = cancelOrderTemplate.replace(
+            "{{recentMessages}}",
+            state.recentMessagesData || ""
+        );
 
         try {
             const endpoint = getEndpoint(runtime);
@@ -96,26 +98,26 @@ export const cancelOrders: Action = {
     examples: [
         [
             {
-                user: "{{user1}}",
+                name: "{{user1}}",
                 content: {
                     text: "Cancel all my orders",
                 },
             },
             {
-                user: "{{agent}}",
+                name: "{{agent}}",
                 content: {
                     text: "I'll cancel all your open orders.",
                     action: "CANCEL_ORDERS",
                 },
             },
             {
-                user: "{{agent}}",
+                name: "{{agent}}",
                 content: {
                     text: "Successfully cancelled 2 open orders",
                 },
             },
         ],
-    ] as ActionExample[][],
+    ],
 };
 
 export default cancelOrders;

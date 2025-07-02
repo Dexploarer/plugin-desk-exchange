@@ -1,9 +1,7 @@
 // src/actions/perpTrade.ts
 import {
-  composeContext,
   elizaLogger,
-  generateObjectDeprecated,
-  ModelClass
+  ModelType
 } from "@elizaos/core";
 
 // src/types.ts
@@ -38,9 +36,12 @@ var DeskExchangeError = class extends Error {
 };
 
 // src/templates.ts
-var perpTradeTemplate = `Look at your LAST RESPONSE in the conversation where you confirmed a trade request.
-Based on ONLY that last message, extract the trading details:
+var perpTradeTemplate = `<task>
+Look at your LAST RESPONSE in the conversation where you confirmed a trade request.
+Based on ONLY that last message, extract the trading details.
+</task>
 
+<examples>
 For DESK Exchange perp trading:
 - Market orders (executes immediately at best available price):
   "perp buy 1 HYPE" -> { "symbol": "HYPE", "side": "Long", "amount": "1" }
@@ -53,50 +54,68 @@ For DESK Exchange perp trading:
   "sell 0.5 HYPE at 21 USDC" -> { "symbol": "HYPE", "side": "Short", "amount": "0.5", "price": "21" }
   "limit buy 1 HYPE at 20 USDC" -> { "symbol": "HYPE", "side": "Long", "amount": "1", "price": "20" }
   "limit sell 0.5 HYPE at 21 USDC" -> { "symbol": "HYPE", "side": "Short", "amount": "0.5", "price": "21" }
+</examples>
 
-\`\`\`json
+<format>
 {
     "symbol": "<coin symbol>",
     "side": "<Long for buy, Short for sell>",
     "amount": "<quantity to trade>",
-    "price": "<"price in USD if limit order, 0 if market order>"
+    "price": "<price in USD if limit order, 0 if market order>"
 }
-\`\`\`
+</format>
 
-Note:
+<notes>
 - Just use the coin symbol (HYPE, ETH, etc.)
 - price is optional:
   - If specified (with "at X USD"), order will be placed at that exact price
   - If not specified, order will be placed at current market price
 - Words like "market" or "limit" at the start are optional but help clarify intent
+</notes>
 
+<context>
 Recent conversation:
-{{recentMessages}}`;
-var cancelOrderTemplate = `Look at your LAST RESPONSE in the conversation where you confirmed that user want to cancel all orders.
+{{recentMessages}}
+</context>`;
+var cancelOrderTemplate = `<task>
+Look at your LAST RESPONSE in the conversation where you confirmed that user want to cancel all orders.
+</task>
 
-For example:
+<examples>
 - I would like to cancel all my orders.
 - Cancel all orders
 - Cancel orders please
+</examples>
 
+<note>
 If the user ask to cancel a specific order, please let them know that it is not possible at the moment. Let them know that you now only have the ability to cancel all order only.
+</note>
 
+<context>
 Recent conversation:
-{{recentMessages}}`;
-var accountSummaryTemplate = `Look at ONLY your LAST RESPONSE message in this conversation, where you just confirmed if the user want to check the information of their account.
+{{recentMessages}}
+</context>`;
+var accountSummaryTemplate = `<task>
+Look at ONLY your LAST RESPONSE message in this conversation, where you just confirmed if the user want to check the information of their account.
+</task>
 
-For example:
+<examples>
 - I would like to check the summary of my account on DESK Exchange.
 - I want to check the information on my account.
 - How is my positions going?
 - How is my account?
 - Check account summary please
+</examples>
 
+<context>
 Last part of conversation:
-{{recentMessages}}`;
+{{recentMessages}}
+</context>`;
 
 // src/actions/perpTrade.ts
 import { ethers } from "ethers";
+import { z as z2 } from "zod";
+import { zodToJsonSchema } from "zod-to-json-schema";
 
 // src/services/utils.ts
 import axios from "axios";
@@ -185,15 +204,27 @@ var perpTrade = {
   },
   handler: async (runtime, message, state, options, callback) => {
     var _a, _b, _c;
-    state = !state ? await runtime.composeState(message) : await runtime.updateRecentMessageState(state);
-    const context = composeContext({
-      state,
-      template: perpTradeTemplate
+    if (!state) {
+      state = await runtime.composeState(message);
+    } else {
+      state = await runtime.composeState(message);
+    }
+    const processedTemplate = perpTradeTemplate.replace(
+      "{{recentMessages}}",
+      state.recentMessagesData || ""
+    );
+    const perpTradeSchema = z2.object({
+      symbol: z2.string(),
+      side: z2.enum(["Long", "Short"]),
+      amount: z2.string(),
+      price: z2.string().optional()
     });
-    const content = await generateObjectDeprecated({
+    const jsonSchema = zodToJsonSchema(perpTradeSchema);
+    const content = await runtime.useModel(ModelType.OBJECT_SMALL, {
       runtime,
-      context,
-      modelClass: ModelClass.SMALL
+      prompt: processedTemplate,
+      schema: jsonSchema,
+      output: "object"
     });
     try {
       if (!content) {
@@ -275,20 +306,20 @@ var perpTrade = {
   examples: [
     [
       {
-        user: "{{user1}}",
+        name: "{{user1}}",
         content: {
           text: "Long 0.1 BTC at 20 USD"
         }
       },
       {
-        user: "{{agent}}",
+        name: "{{agent}}",
         content: {
           text: "I'll place a buy order for 0.1 BTC at 20 USD.",
           action: "PERP_TRADE"
         }
       },
       {
-        user: "{{agent}}",
+        name: "{{agent}}",
         content: {
           text: "Successfully placed a limit order to buy 0.1 BTC at 20 USD"
         }
@@ -296,20 +327,20 @@ var perpTrade = {
     ],
     [
       {
-        user: "{{user1}}",
+        name: "{{user1}}",
         content: {
           text: "Short 2 BTC at 21 USD"
         }
       },
       {
-        user: "{{agent}}",
+        name: "{{agent}}",
         content: {
           text: "I'll place a sell order for 2 BTC at 21 USD.",
           action: "PERP_TRADE"
         }
       },
       {
-        user: "{{agent}}",
+        name: "{{agent}}",
         content: {
           text: "Successfully placed a limit order to sell 2 BTC at 21 USD"
         }
@@ -320,7 +351,6 @@ var perpTrade = {
 
 // src/actions/accountSummary.ts
 import {
-  composeContext as composeContext2,
   elizaLogger as elizaLogger2
 } from "@elizaos/core";
 import { ethers as ethers2 } from "ethers";
@@ -356,11 +386,15 @@ var accountSummary = {
   },
   handler: async (runtime, message, state, options, callback) => {
     var _a, _b, _c;
-    state = !state ? await runtime.composeState(message) : await runtime.updateRecentMessageState(state);
-    const context = composeContext2({
-      state,
-      template: accountSummaryTemplate
-    });
+    if (!state) {
+      state = await runtime.composeState(message);
+    } else {
+      state = await runtime.composeState(message);
+    }
+    const processedTemplate = accountSummaryTemplate.replace(
+      "{{recentMessages}}",
+      state.recentMessagesData || ""
+    );
     try {
       const endpoint = getEndpoint(runtime);
       const wallet = new ethers2.Wallet(
@@ -414,13 +448,13 @@ Your collaterals:
   examples: [
     [
       {
-        user: "{{user1}}",
+        name: "{{user1}}",
         content: {
           text: "Check my account please"
         }
       },
       {
-        user: "{{agent}}",
+        name: "{{agent}}",
         content: {
           text: "Here is the summary of your account",
           action: "GET_PERP_ACCOUNT_SUMMARY"
@@ -429,13 +463,13 @@ Your collaterals:
     ],
     [
       {
-        user: "{{user1}}",
+        name: "{{user1}}",
         content: {
           text: "How is my account doing?"
         }
       },
       {
-        user: "{{agent}}",
+        name: "{{agent}}",
         content: {
           text: "Here is the summary of your account",
           action: "GET_PERP_ACCOUNT_SUMMARY"
@@ -444,13 +478,13 @@ Your collaterals:
     ],
     [
       {
-        user: "{{user1}}",
+        name: "{{user1}}",
         content: {
           text: "Account summary"
         }
       },
       {
-        user: "{{agent}}",
+        name: "{{agent}}",
         content: {
           text: "Here is the summary of your account",
           action: "GET_PERP_ACCOUNT_SUMMARY"
@@ -463,8 +497,7 @@ var accountSummary_default = accountSummary;
 
 // src/actions/cancelOrders.ts
 import {
-  elizaLogger as elizaLogger3,
-  composeContext as composeContext3
+  elizaLogger as elizaLogger3
 } from "@elizaos/core";
 import { ethers as ethers3 } from "ethers";
 var cancelOrders = {
@@ -476,11 +509,15 @@ var cancelOrders = {
   },
   handler: async (runtime, message, state, options, callback) => {
     var _a, _b, _c, _d, _e;
-    state = !state ? await runtime.composeState(message) : await runtime.updateRecentMessageState(state);
-    const context = composeContext3({
-      state,
-      template: cancelOrderTemplate
-    });
+    if (!state) {
+      state = await runtime.composeState(message);
+    } else {
+      state = await runtime.composeState(message);
+    }
+    const processedTemplate = cancelOrderTemplate.replace(
+      "{{recentMessages}}",
+      state.recentMessagesData || ""
+    );
     try {
       const endpoint = getEndpoint(runtime);
       const wallet = new ethers3.Wallet(
@@ -527,20 +564,20 @@ var cancelOrders = {
   examples: [
     [
       {
-        user: "{{user1}}",
+        name: "{{user1}}",
         content: {
           text: "Cancel all my orders"
         }
       },
       {
-        user: "{{agent}}",
+        name: "{{agent}}",
         content: {
           text: "I'll cancel all your open orders.",
           action: "CANCEL_ORDERS"
         }
       },
       {
-        user: "{{agent}}",
+        name: "{{agent}}",
         content: {
           text: "Successfully cancelled 2 open orders"
         }
@@ -557,8 +594,7 @@ var deskExchangePlugin = {
   actions: [perpTrade, accountSummary_default, cancelOrders_default],
   providers: [],
   evaluators: [],
-  services: [],
-  clients: []
+  services: []
 };
 var index_default = deskExchangePlugin;
 export {
