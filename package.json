@@ -1,13 +1,13 @@
 {
   "name": "@elizaos/plugin-desk-exchange",
-  "version": "1.0.0", 
+  "version": "1.0.5", 
   "description": "DESK Exchange plugin for ElizaOS - Enables perpetual futures trading and order management",
   "type": "module",
   "author": "elizaOS Contributors",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/elizaos/elizaos-plugins"
+    "url": "https://github.com/elizaos-plugins/plugin-desk-exchange"
   },
   "keywords": [
     "elizaos",
