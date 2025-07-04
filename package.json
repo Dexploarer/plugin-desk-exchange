@@ -1,56 +1,82 @@
 {
-    "name": "@elizaos/plugin-desk-exchange",
-    "version": "1.0.0",
-    "main": "dist/index.js",
-    "type": "module",
-    "types": "dist/index.d.ts",
-    "files": [
-        "dist",
-        "src"
-    ],
-    "exports": {
-        ".": {
-            "types": "./dist/index.d.ts",
-            "import": "./dist/index.js"
-        }
-    },
-    "dependencies": {
-        "@elizaos/core": "^1.0.0",
-        "axios": "^1.7.9",
-        "ethers": "^6.13.5",
-        "zod": "^3.23.8",
-        "zod-to-json-schema": "^3.24.6"
-    },
-    "devDependencies": {
-        "@types/node": "^20.0.0",
-        "@types/bun": "^1.1.17",
-        "tsup": "8.3.5",
-        "typescript": "^5.7.2"
-    },
-    "scripts": {
-        "build": "tsup --format esm --dts",
-        "dev": "tsup --format esm --dts --watch",
-        "test": "bun test src/__tests__",
-        "test:coverage": "bun test src/__tests__ --coverage",
-        "typecheck": "tsc --noEmit",
-        "clean": "rm -rf dist",
-        "prepare": "npm run build"
-    },
-    "agentConfig": {
-        "pluginType": "elizaos:client:1.0.0",
-        "pluginParameters": {
-            "DESK_EXCHANGE_PRIVATE_KEY": {
-                "type": "string",
-                "minLength": 1,
-                "description": "Required for trading and cancelling orders",
-                "optional": false
-            },
-            "DESK_EXCHANGE_NETWORK": {
-                "type": "string",
-                "minLength": 1,
-                "description": "\"mainnet\" or \"testnet\"",
-                "optional": true
-            }
-        }
+  "name": "@elizaos/plugin-desk-exchange",
+  "version": "1.0.0", 
+  "description": "DESK Exchange plugin for ElizaOS - Enables perpetual futures trading and order management",
+  "type": "module",
+  "author": "elizaOS Contributors",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/elizaos/elizaos-plugins"
+  },
+  "keywords": [
+    "elizaos",
+    "plugin",
+    "desk-exchange",
+    "trading",
+    "perpetual-futures",
+    "derivatives"
+  ],
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "import": {
+        "@elizaos/source": "./src/index.ts",
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
     }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@elizaos/core": "^1.0.0",
+    "axios": "^1.7.9",
+    "ethers": "^6.13.5", 
+    "zod": "^3.23.8",
+    "zod-to-json-schema": "^3.24.6"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/bun": "^1.1.17",
+    "tsup": "8.3.5",
+    "typescript": "^5.7.2",
+    "prettier": "^3.0.0",
+    "bun": "^1.2.15"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "lint": "prettier --write ./src",
+    "clean": "rm -rf dist .turbo node_modules .turbo-tsconfig.json tsconfig.tsbuildinfo",
+    "format": "prettier --write ./src",
+    "format:check": "prettier --check ./src",
+    "test": "bun test",
+    "test:watch": "bun test --watch", 
+    "test:coverage": "bun test --coverage"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "agentConfig": {
+    "pluginType": "elizaos:plugin:1.0.0",
+    "pluginParameters": {
+      "DESK_EXCHANGE_PRIVATE_KEY": {
+        "type": "string",
+        "description": "Private key for trading and order management",
+        "required": true,
+        "sensitive": true
+      },
+      "DESK_EXCHANGE_NETWORK": {
+        "type": "string", 
+        "description": "Network to connect to (mainnet or testnet)",
+        "required": false,
+        "sensitive": false
+      }
+    }
+  }
 }

@@ -1,3 +1,0 @@
-[test]
-# Only run tests in src/__tests__ directory
-root = "./src/__tests__"

@@ -14,6 +14,12 @@ This plugin enables interaction with the DESK Perpetual DEX through Eliza, provi
 
 ## Installation
 
+Install the plugin using bun:
+
+```bash
+bun add @elizaos/plugin-desk-exchange
+```
+
 Add the plugin to your Eliza configuration:
 
 ```json
